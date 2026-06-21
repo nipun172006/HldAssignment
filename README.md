@@ -46,6 +46,29 @@ docs/      Architecture, API, performance, viva, rubric, and course-note mapping
 scripts/   Assignment demonstration scripts
 ```
 
+## Dataset Generation
+
+The assignment requires a dataset of search queries. We provide two CLI tools to generate a 120,000-row mock dataset and load it into the local SQLite database.
+
+From the `backend` directory, run the dataset generator to create the CSV file:
+
+```bash
+cd backend
+JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-23.jdk/Contents/Home mvn compile exec:java \
+  -Dexec.mainClass="com.hld.typeahead.dataset.DemoDatasetGeneratorCli" \
+  -Dexec.args="--output ../data/dataset.csv --rows 120000"
+```
+
+Next, load the generated dataset into the SQLite database:
+
+```bash
+JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-23.jdk/Contents/Home mvn compile exec:java \
+  -Dexec.mainClass="com.hld.typeahead.dataset.DatasetLoaderCli" \
+  -Dexec.args="--csv ../data/dataset.csv --db ../data/search_typeahead.db"
+```
+
+This will create `data/search_typeahead.db` and initialize all required tables.
+
 ## Run Backend
 
 First, ensure the Docker daemon is running, then start the three Redis cache nodes:
