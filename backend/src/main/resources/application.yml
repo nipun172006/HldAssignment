@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: search-typeahead-backend
+
+app:
+  name: ${APP_NAME:Search Typeahead API}
+  environment: ${APP_ENV:development}
+  frontend-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+  database-path: ${DATABASE_PATH:../data/search_typeahead.db}
+  query-max-length: ${QUERY_MAX_LENGTH:200}
+  database:
+    busy-timeout-ms: ${DATABASE_BUSY_TIMEOUT_MS:5000}
+  cache:
+    backend: ${CACHE_BACKEND:redis}
+    uris:
+      redis-node-1: ${REDIS_NODE_1_URI:redis://localhost:6379}
+      redis-node-2: ${REDIS_NODE_2_URI:redis://localhost:6380}
+      redis-node-3: ${REDIS_NODE_3_URI:redis://localhost:6381}
+    node-count: ${CACHE_NODE_COUNT:3}
+    ttl-seconds: ${CACHE_TTL_SECONDS:60}
+    node-capacity: ${CACHE_NODE_CAPACITY:1000}
+    virtual-nodes: ${CACHE_VIRTUAL_NODES:100}
+  batch:
+    enabled: ${BATCH_ENABLED:true}
+    flush-interval-seconds: ${BATCH_FLUSH_INTERVAL_SECONDS:5}
+    size: ${BATCH_SIZE:100}
+  trending:
+    window-hours: ${TRENDING_WINDOW_HOURS:24}
+    recency-weight: ${TRENDING_RECENCY_WEIGHT:2.0}
+    candidate-limit: ${TRENDING_CANDIDATE_LIMIT:100}
+  metrics:
+    latency-sample-limit: ${LATENCY_SAMPLE_LIMIT:1000}
+
+server:
+  address: ${SERVER_HOST:127.0.0.1}
+  port: ${SERVER_PORT:8000}

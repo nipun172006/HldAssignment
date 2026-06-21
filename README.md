@@ -1,0 +1,245 @@
+# Search Typeahead System
+
+Java/Spring Boot and React implementation of the HLD course Search Typeahead assignment.
+
+The project intentionally stays inside the course-note scope: direct JDBC over SQLite, in-memory runtime batching, three standalone Redis cache nodes, SHA-256 consistent hashing with virtual nodes, TTL/LRU, cache-aside reads, targeted invalidation, and a React typeahead UI. It does not use Python, Kafka, cloud services, an ORM, Redux, Tailwind, Axios, or a heavy UI library.
+
+## Features
+
+- `GET /health`
+- `GET /suggest?q=<prefix>&ranking=overall`
+- `GET /suggest?q=<prefix>&ranking=trending`
+- `POST /search`
+- `GET /trending?limit=10`
+- `GET /metrics`
+- Development endpoints: `POST /admin/batch/flush`, `GET /admin/batch/status`, `GET /admin/cache/invalidation/status`, `GET /cache/debug`
+- 120,000-row local development database under `data/`
+- Runtime event aggregation and batch writes into `queries` and `recent_query_counts`
+- Historical ranking by `total_count`
+- Trending ranking by historical count plus recent hourly activity
+- Three independent Redis cache nodes with consistent hashing, virtual nodes, TTL, and LRU eviction
+- Cache-aside suggestion and global trending reads
+- Post-commit targeted invalidation for overall prefix keys, trending prefix keys, and the global trending key
+- React/Vite search UI with debounce, stale request cancellation, keyboard navigation, mouse selection, ranking toggle, global trending, loading/error/no-results states, and responsive CSS
+
+## Prerequisites
+
+- Java 23
+- Maven 3.9+
+- Node.js and npm
+
+This machine uses:
+
+```bash
+export JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-23.jdk/Contents/Home
+export PATH="$JAVA_HOME/bin:$PATH"
+```
+
+## Project Structure
+
+```text
+backend/   Spring Boot API, direct JDBC repositories, cache, batching, metrics
+docker-compose.yml Redis instances configuration
+frontend/  React + Vite UI and component tests
+data/      Local SQLite development database
+docs/      Architecture, API, performance, viva, rubric, and course-note mapping
+scripts/   Assignment demonstration scripts
+```
+
+## Run Backend
+
+First, ensure the Docker daemon is running, then start the three Redis cache nodes:
+
+```bash
+docker compose down --remove-orphans
+docker compose up -d
+docker compose ps
+```
+
+The three standalone Redis nodes will listen on ports `6379`, `6380`, and `6381`.
+
+Then, start the application:
+
+```bash
+cd backend
+JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-23.jdk/Contents/Home mvn spring-boot:run
+```
+
+The backend listens on `http://127.0.0.1:8000` by default.
+
+Useful environment variables:
+
+```text
+DATABASE_PATH=../data/search_typeahead.db
+CACHE_NODE_COUNT=3
+CACHE_TTL_SECONDS=60
+CACHE_NODE_CAPACITY=1000
+CACHE_VIRTUAL_NODES=100
+BATCH_ENABLED=true
+BATCH_FLUSH_INTERVAL_SECONDS=5
+BATCH_SIZE=100
+TRENDING_WINDOW_HOURS=24
+TRENDING_RECENCY_WEIGHT=2.0
+TRENDING_CANDIDATE_LIMIT=100
+LATENCY_SAMPLE_LIMIT=1000
+```
+
+## Run Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The frontend dev server listens on `http://localhost:5173` by default.
+
+## Test And Build
+
+Backend:
+
+```bash
+cd backend
+JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-23.jdk/Contents/Home mvn test
+JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-23.jdk/Contents/Home mvn clean package
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm test
+npm run build
+```
+
+## API Examples
+
+Overall suggestions:
+
+```bash
+curl "http://127.0.0.1:8000/suggest?q=iph&ranking=overall"
+```
+
+Trending suggestions:
+
+```bash
+curl "http://127.0.0.1:8000/suggest?q=iph&ranking=trending"
+```
+
+Submit a search event:
+
+```bash
+curl -X POST "http://127.0.0.1:8000/search" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"iphone 15"}'
+```
+
+Flush the in-memory batch for deterministic local demos:
+
+```bash
+curl -X POST "http://127.0.0.1:8000/admin/batch/flush"
+```
+
+Global trending:
+
+```bash
+curl "http://127.0.0.1:8000/trending?limit=10"
+```
+
+Metrics:
+
+```bash
+curl "http://127.0.0.1:8000/metrics"
+```
+
+Cache debug:
+
+```bash
+curl "http://127.0.0.1:8000/cache/debug?prefix=iph&ranking=trending"
+```
+
+## Ranking
+
+Overall ranking keeps the assignment baseline behavior:
+
+```text
+ORDER BY total_count DESC, normalized_query ASC
+```
+
+Trending ranking combines historical and recent activity:
+
+```text
+score = log1p(total_count) + recencyWeight * log1p(recent_count)
+```
+
+Recent activity comes from `recent_query_counts` hourly UTC buckets inside the configured rolling window, default 24 hours. The backend queries both historical candidates and recent candidates, combines and deduplicates them, then sorts by score descending and normalized query ascending for deterministic ties.
+
+## Cache And Invalidation
+
+Suggestion reads use cache-aside:
+
+1. Normalize the prefix.
+2. Build `suggest:overall:<prefix>` or `suggest:trending:<prefix>`.
+3. Route the key through the SHA-256 consistent hash ring.
+4. Read the responsible Redis cache node via Lettuce.
+5. On miss, read SQLite and set the cache entry.
+
+If a connection to a Redis node fails or encounters a timeout, the application treats it as a cache miss and falls back to reading from the SQLite database directly, returning `"source": "database"`. This graceful failure behavior ensures the API remains fully available even if a Redis container goes down.
+
+Global trending uses the cache key `suggest:trending:global`.
+
+After a successful batch commit, targeted invalidation removes all affected overall and trending prefix keys plus the global trending key. It runs post-commit, so failed database writes do not evict valid cache entries. TTL remains the fallback if invalidation cannot run.
+
+## Batch Writes
+
+`POST /search` accepts a normalized search event into an in-memory aggregated buffer and returns immediately:
+
+```json
+{
+  "message": "Searched"
+}
+```
+
+The batch writer flushes by time, by size, manually, and during graceful shutdown. A successful flush writes one SQLite transaction that updates `queries.total_count` and the current UTC hour bucket in `recent_query_counts`. Repeated query events are combined before the write, which demonstrates write reduction.
+
+The metrics endpoint reports logical application updates, not low-level SQLite page writes.
+
+## Demo Scripts
+
+Run from the project root:
+
+```bash
+scripts/ranking-demo.sh
+scripts/consistent-hashing-demo.sh
+```
+
+The next two scripts expect a running backend:
+
+```bash
+scripts/cache-benchmark.sh
+scripts/batch-write-demo.sh
+```
+
+Optional variables:
+
+```bash
+BASE_URL=http://127.0.0.1:8000 PREFIX=iph RANKING=trending REQUESTS=25 scripts/cache-benchmark.sh
+BASE_URL=http://127.0.0.1:8000 QUERY="batch demo query" EVENTS=20 scripts/batch-write-demo.sh
+```
+
+## Documentation
+
+- `docs/architecture.md`
+- `docs/api.md`
+- `docs/design-decisions.md`
+- `docs/performance.md`
+- `docs/viva-notes.md`
+- `docs/rubric-checklist.md`
+- `docs/course-notes/implementation-mapping.md`
+
+## Limitations
+
+- Invalidation is single-process. A multi-instance production deployment would need a shared cache or invalidation channel.
+- Runtime search events accepted but not yet flushed can be lost on a hard process crash.
+- The dataset is a deterministic local development dataset for assignment demonstration.
+- The implementation focuses on the taught HLD building blocks, not machine-learning ranking or cloud deployment.

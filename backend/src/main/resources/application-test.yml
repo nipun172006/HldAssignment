@@ -1,0 +1,11 @@
+app:
+  environment: test
+  database-path: ${TEST_DATABASE_PATH:${java.io.tmpdir}/search-typeahead-test-${random.uuid}.db}
+  cache:
+    backend: in-memory
+    node-count: 3
+    ttl-seconds: 60
+    node-capacity: 1000
+    virtual-nodes: 100
+  batch:
+    enabled: false
