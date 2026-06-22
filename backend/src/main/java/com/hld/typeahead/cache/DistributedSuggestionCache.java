@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
-public class DistributedSuggestionCache {
+public class DistributedSuggestionCache implements AutoCloseable {
 
     private static final String NODE_PREFIX = "cache-node-";
 
@@ -187,6 +187,7 @@ public class DistributedSuggestionCache {
             long expirations = stats.stream().mapToLong(CacheNodeStats::expirations).sum();
             long sets = stats.stream().mapToLong(CacheNodeStats::sets).sum();
             long deletes = stats.stream().mapToLong(CacheNodeStats::deletes).sum();
+            long errors = stats.stream().mapToLong(CacheNodeStats::errors).sum();
             return new DistributedCacheStats(
                     ring.physicalNodeCount(),
                     ring.ringPositionCount(),
@@ -197,6 +198,7 @@ public class DistributedSuggestionCache {
                     expirations,
                     sets,
                     deletes,
+                    errors,
                     stats
             );
         } finally {
@@ -219,6 +221,25 @@ public class DistributedSuggestionCache {
             return ring.listNodes();
         } finally {
             lock.readLock().unlock();
+        }
+    }
+
+    @Override
+    public void close() {
+        List<SuggestionCacheNode> nodeSnapshot;
+        lock.readLock().lock();
+        try {
+            nodeSnapshot = List.copyOf(nodes.values());
+        } finally {
+            lock.readLock().unlock();
+        }
+
+        for (SuggestionCacheNode node : nodeSnapshot) {
+            try {
+                node.close();
+            } catch (Exception ex) {
+                throw new CacheInternalException("Failed to close cache node " + node.name() + ".", ex);
+            }
         }
     }
 

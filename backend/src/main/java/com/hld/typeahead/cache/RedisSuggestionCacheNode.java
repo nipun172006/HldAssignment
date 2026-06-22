@@ -142,14 +142,18 @@ public class RedisSuggestionCacheNode implements SuggestionCacheNode {
     @Override
     public CacheNodeStats stats() {
         long keyCount = 0;
+        boolean connected = false;
         try {
             RedisCommands<String, String> commands = connection.sync();
+            commands.ping();
+            connected = true;
             Long dbSize = commands.dbsize();
             if (dbSize != null) {
                 keyCount = dbSize;
             }
         } catch (Exception e) {
             log.error("Cache node [{}] failed to fetch stats", name, e);
+            errors++;
         }
         return new CacheNodeStats(
                 name,
@@ -160,7 +164,9 @@ public class RedisSuggestionCacheNode implements SuggestionCacheNode {
                 0, // Evictions handled by Redis natively
                 0, // Expirations handled by Redis natively
                 sets,
-                deletes
+                deletes,
+                errors,
+                connected
         );
     }
 

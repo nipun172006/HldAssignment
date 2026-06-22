@@ -1,5 +1,5 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
@@ -22,7 +22,7 @@ done
 
 echo "Running PING against all nodes:"
 docker exec redis-node-1 redis-cli ping
-docker exec redis-node-2 redis-cli -p 6380 ping
-docker exec redis-node-3 redis-cli -p 6381 ping
+docker exec redis-node-2 redis-cli ping
+docker exec redis-node-3 redis-cli ping
 
 echo "All nodes started successfully."

@@ -31,3 +31,6 @@ npm-debug.log*
 
 # Logs
 *.log
+
+# Formal report material is submitted separately as PDF, not in the source repo
+docs/

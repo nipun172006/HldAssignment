@@ -11,7 +11,9 @@ public record CacheNodeStatsResponse(
         long evictions,
         long expirations,
         long sets,
-        long deletes
+        long deletes,
+        long errors,
+        boolean connected
 ) {
 
     public static CacheNodeStatsResponse from(CacheNodeStats stats) {
@@ -24,7 +26,9 @@ public record CacheNodeStatsResponse(
                 stats.evictions(),
                 stats.expirations(),
                 stats.sets(),
-                stats.deletes()
+                stats.deletes(),
+                stats.errors(),
+                stats.connected()
         );
     }
 }

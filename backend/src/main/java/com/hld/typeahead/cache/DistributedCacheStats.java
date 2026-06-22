@@ -13,6 +13,7 @@ public record DistributedCacheStats(
         long totalExpirations,
         long totalSets,
         long totalDeletes,
+        long totalErrors,
         List<CacheNodeStats> nodeStats
 ) {
 
@@ -22,7 +23,7 @@ public record DistributedCacheStats(
             throw new IllegalArgumentException("Distributed cache sizes must be non-negative.");
         }
         if (totalHits < 0 || totalMisses < 0 || totalEvictions < 0
-                || totalExpirations < 0 || totalSets < 0 || totalDeletes < 0) {
+                || totalExpirations < 0 || totalSets < 0 || totalDeletes < 0 || totalErrors < 0) {
             throw new IllegalArgumentException("Distributed cache counters must be non-negative.");
         }
         nodeStats = List.copyOf(nodeStats);

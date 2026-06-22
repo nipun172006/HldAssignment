@@ -146,7 +146,9 @@ public class InMemorySuggestionCacheNode implements SuggestionCacheNode {
                     evictions,
                     expirations,
                     sets,
-                    deletes
+                    deletes,
+                    0,
+                    true
             );
         } finally {
             lock.unlock();

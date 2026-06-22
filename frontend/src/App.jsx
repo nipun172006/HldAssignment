@@ -27,6 +27,7 @@ function App() {
   const [trendingState, setTrendingState] = useState('loading')
   const [trendingError, setTrendingError] = useState('')
   const inputRef = useRef(null)
+  const suggestionTimerRef = useRef(null)
   const suppressNextSuggestionFetchRef = useRef(false)
 
   const trimmedQuery = query.trim()
@@ -62,6 +63,7 @@ function App() {
 
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
+      suggestionTimerRef.current = null
       setSuggestionState('loading')
       setSuggestionError('')
       setDropdownOpen(true)
@@ -81,9 +83,13 @@ function App() {
           setHighlightedIndex(-1)
         })
     }, DEBOUNCE_MS)
+    suggestionTimerRef.current = timer
 
     return () => {
       window.clearTimeout(timer)
+      if (suggestionTimerRef.current === timer) {
+        suggestionTimerRef.current = null
+      }
       controller.abort()
     }
   }, [trimmedQuery, ranking])
@@ -113,11 +119,20 @@ function App() {
     return controller
   }
 
+  function clearPendingSuggestionFetch() {
+    if (suggestionTimerRef.current !== null) {
+      window.clearTimeout(suggestionTimerRef.current)
+      suggestionTimerRef.current = null
+    }
+  }
+
   async function submitQuery(queryToSubmit) {
     const value = (queryToSubmit || trimmedQuery).trim()
     if (!value) {
       return
     }
+
+    clearPendingSuggestionFetch()
 
     if (value !== query) {
       suppressNextSuggestionFetchRef.current = true

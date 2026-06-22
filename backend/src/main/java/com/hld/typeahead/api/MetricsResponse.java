@@ -8,6 +8,7 @@ import java.util.List;
 
 public record MetricsResponse(
         String cacheBackend,
+        int redisNodeCount,
         long suggestionRequests,
         long overallSuggestionRequests,
         long trendingSuggestionRequests,
@@ -18,6 +19,7 @@ public record MetricsResponse(
         long cacheExpirations,
         long cacheEvictions,
         long cacheSets,
+        long cacheErrors,
         List<CacheNodeStatsResponse> cacheNodes,
         long databaseSuggestionReads,
         long trendingDatabaseReads,
@@ -48,6 +50,7 @@ public record MetricsResponse(
     ) {
         return new MetricsResponse(
                 cacheBackend,
+                cache.physicalNodeCount(),
                 metrics.suggestionRequests(),
                 metrics.overallSuggestionRequests(),
                 metrics.trendingSuggestionRequests(),
@@ -58,6 +61,7 @@ public record MetricsResponse(
                 cache.totalExpirations(),
                 cache.totalEvictions(),
                 cache.totalSets(),
+                cache.totalErrors(),
                 cache.nodeStats().stream().map(CacheNodeStatsResponse::from).toList(),
                 metrics.databaseSuggestionReads(),
                 metrics.trendingDatabaseReads(),

@@ -2,7 +2,7 @@
 
 Java/Spring Boot and React implementation of the HLD course Search Typeahead assignment.
 
-The project intentionally stays inside the course-note scope: direct JDBC over SQLite, in-memory runtime batching, three standalone Redis cache nodes, SHA-256 consistent hashing with virtual nodes, TTL/LRU, cache-aside reads, targeted invalidation, and a React typeahead UI. It does not use Python, Kafka, cloud services, an ORM, Redux, Tailwind, Axios, or a heavy UI library.
+The project uses direct JDBC over SQLite, in-memory runtime batching, three standalone Redis cache nodes, SHA-256 consistent hashing with virtual nodes, TTL/LRU, cache-aside reads, targeted invalidation, and a React typeahead UI. It does not use Python, Kafka, cloud services, an ORM, Redux, Tailwind, Axios, or a heavy UI library.
 
 ## Features
 
@@ -42,7 +42,6 @@ backend/   Spring Boot API, direct JDBC repositories, cache, batching, metrics
 docker-compose.yml Redis instances configuration
 frontend/  React + Vite UI and component tests
 data/      Local SQLite development database
-docs/      Architecture, API, performance, viva, rubric, and course-note mapping
 scripts/   Assignment demonstration scripts
 ```
 
@@ -94,10 +93,13 @@ Useful environment variables:
 
 ```text
 DATABASE_PATH=../data/search_typeahead.db
-CACHE_NODE_COUNT=3
 CACHE_TTL_SECONDS=60
 CACHE_NODE_CAPACITY=1000
 CACHE_VIRTUAL_NODES=100
+CACHE_BACKEND=redis
+REDIS_NODE_1_URI=redis://localhost:6379
+REDIS_NODE_2_URI=redis://localhost:6380
+REDIS_NODE_3_URI=redis://localhost:6381
 BATCH_ENABLED=true
 BATCH_FLUSH_INTERVAL_SECONDS=5
 BATCH_SIZE=100
@@ -232,6 +234,8 @@ The metrics endpoint reports logical application updates, not low-level SQLite p
 Run from the project root:
 
 ```bash
+scripts/redis-start.sh
+scripts/redis-status.sh
 scripts/ranking-demo.sh
 scripts/consistent-hashing-demo.sh
 ```
@@ -250,15 +254,15 @@ BASE_URL=http://127.0.0.1:8000 PREFIX=iph RANKING=trending REQUESTS=25 scripts/c
 BASE_URL=http://127.0.0.1:8000 QUERY="batch demo query" EVENTS=20 scripts/batch-write-demo.sh
 ```
 
-## Documentation
+Stop only this project’s Redis containers:
 
-- `docs/architecture.md`
-- `docs/api.md`
-- `docs/design-decisions.md`
-- `docs/performance.md`
-- `docs/viva-notes.md`
-- `docs/rubric-checklist.md`
-- `docs/course-notes/implementation-mapping.md`
+```bash
+scripts/redis-stop.sh
+```
+
+## Project Report
+
+The formal architecture, API, design-tradeoff, dataset, and performance report is submitted separately as a PDF. Report source files are intentionally excluded from this source-code repository.
 
 ## Limitations
 

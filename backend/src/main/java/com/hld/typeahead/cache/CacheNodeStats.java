@@ -11,7 +11,9 @@ public record CacheNodeStats(
         long evictions,
         long expirations,
         long sets,
-        long deletes
+        long deletes,
+        long errors,
+        boolean connected
 ) {
 
     public CacheNodeStats {
@@ -25,7 +27,8 @@ public record CacheNodeStats(
         if (keyCount < 0 || keyCount > capacity) {
             throw new IllegalArgumentException("Cache key count must be between zero and capacity.");
         }
-        if (hits < 0 || misses < 0 || evictions < 0 || expirations < 0 || sets < 0 || deletes < 0) {
+        if (hits < 0 || misses < 0 || evictions < 0 || expirations < 0
+                || sets < 0 || deletes < 0 || errors < 0) {
             throw new IllegalArgumentException("Cache counters must be non-negative.");
         }
     }

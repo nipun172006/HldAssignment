@@ -1,8 +1,14 @@
 package com.hld.typeahead.cache;
 
 import com.hld.typeahead.config.AppProperties;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.lettuce.core.RedisClient;
+import io.lettuce.core.RedisURI;
+import io.lettuce.core.api.StatefulRedisConnection;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
@@ -13,16 +19,23 @@ public class CacheConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(CacheConfiguration.class);
 
-    @Bean(destroyMethod = "clear") // Optional: clearer naming. The nodes themselves need to be closed. We'll manage them via a list.
-    public DistributedSuggestionCache distributedSuggestionCache(AppProperties appProperties, Clock clock, com.fasterxml.jackson.databind.ObjectMapper objectMapper, org.springframework.context.ApplicationContext context) {
+    @Bean(destroyMethod = "close")
+    public DistributedSuggestionCache distributedSuggestionCache(
+            AppProperties appProperties,
+            Clock clock,
+            ObjectMapper objectMapper
+    ) {
         AppProperties.Cache cache = appProperties.cache();
         Duration ttl = Duration.ofSeconds(cache.ttlSeconds());
-        
+
         ConsistentHashRing ring = new ConsistentHashRing(cache.virtualNodes());
-        java.util.Map<String, SuggestionCacheNode> nodes = new java.util.LinkedHashMap<>();
-        
+        Map<String, SuggestionCacheNode> nodes = new LinkedHashMap<>();
+
         boolean isRedis = "redis".equalsIgnoreCase(cache.backend());
-        
+        if (isRedis && cache.nodeCount() != 3) {
+            throw new IllegalStateException("Redis cache backend requires exactly three configured nodes.");
+        }
+
         for (int i = 1; i <= cache.nodeCount(); i++) {
             String nodeName = "redis-node-" + i;
             SuggestionCacheNode node;
@@ -31,9 +44,11 @@ public class CacheConfiguration {
                 if (uri == null) {
                     throw new IllegalStateException("Missing Redis URI for node: " + nodeName);
                 }
-                io.lettuce.core.RedisClient redisClient = io.lettuce.core.RedisClient.create(uri);
-                io.lettuce.core.api.StatefulRedisConnection<String, String> connection = redisClient.connect();
-                // We wrap it so we can close client and connection
+                RedisURI redisUri = RedisURI.create(uri);
+                redisUri.setTimeout(Duration.ofSeconds(2));
+                RedisClient redisClient = RedisClient.create(redisUri);
+                StatefulRedisConnection<String, String> connection = redisClient.connect();
+                connection.sync().ping();
                 node = new RedisSuggestionCacheNode(nodeName, connection, objectMapper, ttl) {
                     @Override
                     public void close() {
@@ -48,7 +63,7 @@ public class CacheConfiguration {
             nodes.put(nodeName, node);
             ring.addNode(nodeName);
         }
-        
+
         DistributedSuggestionCache distributedCache = new DistributedSuggestionCache(
                 ring,
                 nodes,
@@ -56,7 +71,7 @@ public class CacheConfiguration {
                 ttl,
                 clock
         );
-        
+
         log.info("Distributed logical suggestion cache ready: backend={}, nodes={}, capacityPerNode={}, ttl={}, virtualNodesPerNode={}",
                 cache.backend(),
                 cache.nodeCount(),
@@ -64,24 +79,7 @@ public class CacheConfiguration {
                 ttl,
                 cache.virtualNodes()
         );
-        
-        // Register shutdown hook for the nodes
-        if (context instanceof org.springframework.context.ConfigurableApplicationContext) {
-            ((org.springframework.context.ConfigurableApplicationContext) context).addApplicationListener(
-                    event -> {
-                        if (event instanceof org.springframework.context.event.ContextClosedEvent) {
-                            nodes.values().forEach(n -> {
-                                try {
-                                    n.close();
-                                } catch (Exception e) {
-                                    log.error("Failed to close cache node", e);
-                                }
-                            });
-                        }
-                    }
-            );
-        }
-        
+
         return distributedCache;
     }
 }
