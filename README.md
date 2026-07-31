@@ -1,6 +1,6 @@
 # Search Typeahead System
 
-[![CI](https://github.com/nipun172006/HldAssignment/actions/workflows/ci.yml/badge.svg)](https://github.com/nipun172006/HldAssignment/actions/workflows/ci.yml)
+[![CI](https://github.com/nipun172006/search-typeahead-system/actions/workflows/ci.yml/badge.svg)](https://github.com/nipun172006/search-typeahead-system/actions/workflows/ci.yml)
 
 A full-stack search suggestion system built to explore the engineering behind
 low-latency typeahead: ranking, batched writes, cache-aside reads, targeted
