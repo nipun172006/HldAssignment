@@ -1,6 +1,10 @@
 # Search Typeahead System
 
-Java/Spring Boot and React implementation of the HLD course Search Typeahead assignment.
+[![CI](https://github.com/nipun172006/HldAssignment/actions/workflows/ci.yml/badge.svg)](https://github.com/nipun172006/HldAssignment/actions/workflows/ci.yml)
+
+A full-stack search suggestion system built to explore the engineering behind
+low-latency typeahead: ranking, batched writes, cache-aside reads, targeted
+invalidation, and consistent hashing across cache nodes.
 
 The project uses direct JDBC over SQLite, in-memory runtime batching, three standalone Redis cache nodes, SHA-256 consistent hashing with virtual nodes, TTL/LRU, cache-aside reads, targeted invalidation, and a React typeahead UI. It does not use Python, Kafka, cloud services, an ORM, Redux, Tailwind, Axios, or a heavy UI library.
 
@@ -28,12 +32,8 @@ The project uses direct JDBC over SQLite, in-memory runtime batching, three stan
 - Maven 3.9+
 - Node.js and npm
 
-This machine uses:
-
-```bash
-export JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-23.jdk/Contents/Home
-export PATH="$JAVA_HOME/bin:$PATH"
-```
+Confirm that `java --version` and `mvn --version` both use Java 23 before
+running the backend.
 
 ## Project Structure
 
@@ -53,7 +53,7 @@ From the `backend` directory, run the dataset generator to create the CSV file:
 
 ```bash
 cd backend
-JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-23.jdk/Contents/Home mvn compile exec:java \
+mvn compile exec:java \
   -Dexec.mainClass="com.hld.typeahead.dataset.DemoDatasetGeneratorCli" \
   -Dexec.args="--output ../data/dataset.csv --rows 120000"
 ```
@@ -61,7 +61,7 @@ JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-23.jdk/Contents/Home mvn compile
 Next, load the generated dataset into the SQLite database:
 
 ```bash
-JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-23.jdk/Contents/Home mvn compile exec:java \
+mvn compile exec:java \
   -Dexec.mainClass="com.hld.typeahead.dataset.DatasetLoaderCli" \
   -Dexec.args="--csv ../data/dataset.csv --db ../data/search_typeahead.db"
 ```
@@ -84,7 +84,7 @@ Then, start the application:
 
 ```bash
 cd backend
-JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-23.jdk/Contents/Home mvn spring-boot:run
+mvn spring-boot:run
 ```
 
 The backend listens on `http://127.0.0.1:8000` by default.
@@ -125,8 +125,8 @@ Backend:
 
 ```bash
 cd backend
-JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-23.jdk/Contents/Home mvn test
-JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-23.jdk/Contents/Home mvn clean package
+mvn test
+mvn clean package
 ```
 
 Frontend:
